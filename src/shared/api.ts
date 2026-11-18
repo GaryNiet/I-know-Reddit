@@ -92,6 +92,11 @@ export type ArchiveEntry = {
 export type InitResponse = {
   type: 'init';
   username: string | null;
+  /**
+   * Whether this player has seen the how-to-play sheet (or has played before).
+   * Kept on the server: the post's web view can lose local storage between days.
+   */
+  seenHelp: boolean;
   isMod: boolean;
   isLatest: boolean;
   latestPostId: string | null;

@@ -32,7 +32,9 @@ import {
   getResults,
   getSeenSubreddits,
   getSources,
+  hasSeenHelp,
   listPuzzleDates,
+  markSeenHelp,
   recordLeaderboardPlay,
   saveResult,
   setSources,
@@ -91,6 +93,8 @@ api.get('/init', async (c) => {
   return c.json<InitResponse>({
     type: 'init',
     username: context.username ?? null,
+    // Anyone who has played before already knows how it works.
+    seenHelp: userId ? Object.keys(results).length > 0 || (await hasSeenHelp(userId)) : false,
     isMod,
     isLatest: puzzle !== null && puzzle.date === latest,
     latestPostId: latestPuzzle?.redditPostId ?? null,
@@ -109,6 +113,11 @@ api.get('/init', async (c) => {
     reveal: puzzle && result ? reveal(puzzle) : null,
     community: puzzle && result ? await getCommunity(puzzle.date) : null,
   });
+});
+
+api.post('/seen-help', async (c) => {
+  if (context.userId) await markSeenHelp(context.userId);
+  return c.json({ ok: true });
 });
 
 api.post('/submit', async (c) => {

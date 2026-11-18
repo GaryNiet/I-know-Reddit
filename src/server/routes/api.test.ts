@@ -392,3 +392,29 @@ test('leaderboard: all-time points, with your position', async ({ headers }) => 
   expect(after.allTime.me).toEqual({ rank: 1, points: 100 });
   vi.useRealTimers();
 });
+
+test('tutorial: shown once per account, never to players who already played', async ({ headers }) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(`${TODAY}T00:05:00Z`));
+  vi.mocked(source.fetchTopPosts).mockImplementation(async (sub) => (sub === 'popular' ? POPULAR : []));
+  vi.mocked(source.fetchTopLevelComments).mockImplementation(async (id) => COMMENTS[id] ?? []);
+  asModerator(false);
+  const newbie = { ...headers, 'devvit-user': 't2_new', 'devvit-user-name': 'newbie' };
+  const veteran = { ...headers, 'devvit-user': 't2_vet', 'devvit-user-name': 'veteran' };
+
+  await call(headers, '/internal/scheduler/daily-puzzle', { method: 'POST' });
+  const postId = (await call<InitResponse>(headers, '/api/init')).body.latestPostId ?? '';
+
+  // A new player gets it until they close it, then never again (on any device).
+  expect((await call<InitResponse>(newbie, '/api/init')).body.seenHelp).toBe(false);
+  expect((await call(newbie, '/api/seen-help', { method: 'POST' })).status).toBe(200);
+  expect((await call<InitResponse>(newbie, '/api/init')).body.seenHelp).toBe(true);
+
+  // Someone who has played before doesn't get it, even without the flag.
+  await call(veteran, '/api/submit', { method: 'POST', postId, body: { guess: CORRECT } });
+  expect((await call<InitResponse>(veteran, '/api/init')).body.seenHelp).toBe(true);
+
+  // Logged out: the server can't remember, so the browser decides.
+  expect((await call<InitResponse>({ ...headers, 'devvit-user': undefined }, '/api/init')).body.seenHelp).toBe(false);
+  vi.useRealTimers();
+});

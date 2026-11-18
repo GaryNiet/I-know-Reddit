@@ -82,7 +82,9 @@ export function App() {
       // ignore corrupt progress
     }
     setGuessState(Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string' && ids.has(x)) : []);
-    if (!readLocal(HELP_SEEN_KEY) && d.puzzle && !d.result) setSheet('help');
+    // Only on the very first play: the server remembers it per account, and
+    // local storage covers logged-out players.
+    if (!d.seenHelp && !readLocal(HELP_SEEN_KEY) && d.puzzle && !d.result) setSheet('help');
   }, []);
 
   const failed = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
@@ -108,9 +110,15 @@ export function App() {
   );
 
   const closeSheet = useCallback(() => {
-    if (sheet === 'help') writeLocal(HELP_SEEN_KEY, '1');
+    if (sheet === 'help') {
+      writeLocal(HELP_SEEN_KEY, '1');
+      if (data && !data.seenHelp) {
+        setData({ ...data, seenHelp: true });
+        api('/seen-help', { method: 'POST' }).catch(() => undefined);
+      }
+    }
     setSheet(null);
-  }, [sheet]);
+  }, [sheet, data]);
 
   const scrollToResult = () =>
     requestAnimationFrame(() => document.querySelector('.result')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));

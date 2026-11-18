@@ -18,6 +18,7 @@ const K = {
   lbDay: (date: string) => `ikr:lb:day:${date}`, // zset: userId -> points on that day's puzzle
   lbSynced: 'ikr:lb:synced', // hash: userId -> 1 once their earlier plays are counted
   usernames: 'ikr:usernames', // hash: userId -> username
+  seenHelp: 'ikr:seen-help', // hash: userId -> 1 once they've seen the how-to-play sheet
 };
 
 export const DEFAULT_SOURCES: SourceConfig = { mode: 'popular', subreddits: [] };
@@ -216,3 +217,14 @@ async function readBoard(key: string, userId: string | undefined, limit: number)
 export async function getLeaderboard(userId: string | undefined, limit = 10): Promise<LeaderboardBoard> {
   return readBoard(K.lbAll, userId, limit);
 }
+
+// ------------------------------------------------------------ tutorial
+
+export async function hasSeenHelp(userId: string): Promise<boolean> {
+  return Boolean(await redis.hGet(K.seenHelp, userId));
+}
+
+export async function markSeenHelp(userId: string): Promise<void> {
+  await redis.hSet(K.seenHelp, { [userId]: '1' });
+}
+
