@@ -25,6 +25,16 @@ export function toRawPost(p: Post): RawPost {
     removed: p.removed || Boolean(p.removedByCategory),
     quarantined: p.quarantined,
     thumbnail: p.thumbnail ? { width: p.thumbnail.width, height: p.thumbnail.height } : undefined,
+    video: p.secureMedia?.redditVideo?.fallbackUrl
+      ? {
+          url: p.secureMedia.redditVideo.fallbackUrl,
+          width: p.secureMedia.redditVideo.width,
+          height: p.secureMedia.redditVideo.height,
+          duration: p.secureMedia.redditVideo.duration,
+          isGif: p.secureMedia.redditVideo.isGif,
+          status: p.secureMedia.redditVideo.transcodingStatus,
+        }
+      : undefined,
     gallery: p.gallery.map((g) => ({
       url: g.url,
       width: g.width,

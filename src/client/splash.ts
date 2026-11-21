@@ -24,11 +24,22 @@ async function load() {
     }
     const media = $('media');
     if (media) {
-      const img = document.createElement('img');
-      img.src = p.post.image.url;
-      img.alt = '';
-      img.referrerPolicy = 'no-referrer';
-      img.decoding = 'async';
+      let img: HTMLImageElement | HTMLVideoElement;
+      if (p.post.image.video) {
+        // Short clip: silent autoplaying loop, like a GIF.
+        const v = document.createElement('video');
+        Object.assign(v, { src: p.post.image.url, muted: true, loop: true, autoplay: true, playsInline: true });
+        v.setAttribute('muted', '');
+        v.setAttribute('playsinline', '');
+        img = v;
+      } else {
+        const i = document.createElement('img');
+        i.src = p.post.image.url;
+        i.alt = '';
+        i.referrerPolicy = 'no-referrer';
+        i.decoding = 'async';
+        img = i;
+      }
       img.onerror = () => img.remove();
       const title = document.createElement('span');
       title.className = 'splash-title';

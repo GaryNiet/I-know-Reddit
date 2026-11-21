@@ -8,26 +8,30 @@ type Props = {
   post: PuzzlePost;
   /** Show the subreddit only once the player has answered, so it can't hint at the ranking. */
   revealed: boolean;
-  onZoom: (url: string) => void;
+  onZoom: (media: Zoomed) => void;
 };
+
+/** What the full-screen viewer shows. */
+export type Zoomed = { url: string; video: boolean };
 
 export function PostCard({ post, revealed, onZoom }: Props) {
   const [failed, setFailed] = useState(false);
   const img = post.image;
   const ratio = img.width && img.height ? `${img.width} / ${img.height}` : undefined;
+  const isVideo = Boolean(img.video);
 
   return (
     <article className="post">
       <button
         type="button"
         className="post-media"
-        aria-label="View image full screen"
+        aria-label={isVideo ? 'View video full screen' : 'View image full screen'}
         style={failed ? undefined : ratio ? { aspectRatio: ratio } : { minHeight: 240 }}
-        onClick={() => !failed && onZoom(img.url)}
+        onClick={() => !failed && onZoom({ url: img.url, video: isVideo })}
       >
         {failed ? (
           <div className="img-fallback">
-            Couldn't load the image.{' '}
+            Couldn't load the {isVideo ? 'video' : 'image'}.{' '}
             <a
               href={post.permalink}
               onClick={(e) => {
@@ -38,6 +42,21 @@ export function PostCard({ post, revealed, onZoom }: Props) {
               See it on Reddit
             </a>
           </div>
+        ) : isVideo ? (
+          <>
+            {/* Plays on a silent loop: Reddit keeps the sound in a separate file. */}
+            <video
+              src={img.url}
+              aria-label={post.title}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="auto"
+              onError={() => setFailed(true)}
+            />
+            <span className="badge">{img.video?.gif ? 'GIF' : `▶ ${img.video?.duration ?? ''}s`}</span>
+          </>
         ) : (
           <>
             <div className="blur" style={{ backgroundImage: `url("${encodeURI(img.url)}")` }} />
@@ -70,6 +89,23 @@ type View = { s: number; x: number; y: number };
  * Pinch or wheel to zoom, drag to move around, double-tap to zoom in or out.
  * A plain tap closes it when not zoomed in.
  */
+/** Full-screen video: native controls (pause, scrub), silent loop. */
+export function VideoLightbox({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="lightbox" role="dialog" aria-label="Video" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <video src={src} aria-label={alt} autoPlay muted loop playsInline controls />
+      <button type="button" className="icon-btn close" aria-label="Close" onClick={onClose}>
+        <Close />
+      </button>
+    </div>
+  );
+}
+
 export function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
   const [view, setViewState] = useState<View>({ s: 1, x: 0, y: 0 });
   // Gesture handlers read the latest view without waiting for a re-render.

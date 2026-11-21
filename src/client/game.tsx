@@ -14,7 +14,7 @@ import type {
   SubmitResponse,
 } from '../shared/api';
 import { grade } from '../shared/scoring';
-import { Lightbox, PostCard } from './components/Post';
+import { Lightbox, PostCard, VideoLightbox, type Zoomed } from './components/Post';
 import { Picker } from './components/Picker';
 import { ResultCard, RevealList } from './components/Reveal';
 import { ArchiveSheet, HelpSheet, LeaderboardSheet, ShareSheet, StatsSheet } from './components/Sheets';
@@ -58,7 +58,7 @@ export function App() {
   const [guess, setGuessState] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [sheet, setSheet] = useState<SheetName>(null);
-  const [zoom, setZoom] = useState<string | null>(null);
+  const [zoom, setZoom] = useState<Zoomed | null>(null);
   const [fromRects, setFromRects] = useState<Map<string, DOMRect> | null>(null);
   const [shareText, setShareText] = useState('');
   // Play again: a different post as a practice round. Graded on this device;
@@ -430,7 +430,12 @@ export function App() {
           onRegenerate={regenerate}
         />
       )} */}
-      {zoom && p && <Lightbox src={zoom} alt={p.post.title} onClose={() => setZoom(null)} />}
+      {zoom &&
+        (zoom.video ? (
+          <VideoLightbox src={zoom.url} alt={(practice?.post ?? p?.post)?.title ?? ''} onClose={() => setZoom(null)} />
+        ) : (
+          <Lightbox src={zoom.url} alt={(practice?.post ?? p?.post)?.title ?? ''} onClose={() => setZoom(null)} />
+        ))}
     </>
   );
 }

@@ -8,6 +8,8 @@ export type PuzzleImage = {
   height?: number | undefined;
   /** Number of images when the source post is a gallery. */
   gallery?: number | undefined;
+  /** Set when `url` is a short video (MP4, no sound) rather than a picture. */
+  video?: { duration: number; gif: boolean } | undefined;
 };
 
 export type PuzzlePost = {

@@ -31,7 +31,7 @@ About the autocomplete: Devvit's public API has no subreddit search, so suggesti
 ## How a puzzle is picked
 
 1. Fetch the top posts of the day from the source.
-2. Keep single-image posts hosted on Reddit (multi-picture galleries are skipped) that aren't NSFW, spoilers, removed, or already used. Posts whose description is over 50 characters are skipped too, since the image needs too much context. Text-based images (screenshots, tweets, text memes) are skipped using three guesses: a list of screenshot-heavy subreddits (only for r/popular, not a moderator's own list), flairs like "Screenshot" or "Meme", and titles like "this tweet" or "texted me". The lists are in `src/server/core/select.ts`.
+2. Keep single-image posts and **short videos/GIFs (15 seconds or less)** hosted on Reddit (multi-picture galleries are skipped) that aren't NSFW, spoilers, removed, or already used. Posts whose description is over 50 characters are skipped too, since the image needs too much context. Text-based images (screenshots, tweets, text memes) are skipped using three guesses: a list of screenshot-heavy subreddits (only for r/popular, not a moderator's own list), flairs like "Screenshot" or "Meme", and titles like "this tweet" or "texted me". The lists are in `src/server/core/select.ts`.
 3. For each candidate, load the top-level comments. Drop stickied, mod, bot, deleted, multi-line, link, quote and "Edit:" comments.
 4. Pick 4 comments of **up to 120 characters** each (any number of sentences). Each picked comment must have at most 90% of the score of the one above it (and at least 5 fewer points) so the order can be guessed. The minimum is 10 upvotes.
 5. If a post doesn't have enough suitable comments, move on to the next one.
@@ -76,3 +76,4 @@ The following can only be checked with `npm run dev` on a real subreddit:
 - **r/popular through Devvit's `getTopPosts`.** If Reddit refuses the `popular` listing, the app falls back to r/all automatically and logs it.
 - **Images in the post view.** Only Reddit-hosted images (`i.redd.it`, `preview.redd.it`) are used, because the web view may block other hosts.
 - **Scheduler and install trigger timing** in production.
+- **Videos in the post view.** Clips play from `v.redd.it` on a silent loop (Reddit keeps the sound in a separate file). If the web view blocks that host, set `allowVideos: false` in `src/server/core/select.ts` to go back to images only.

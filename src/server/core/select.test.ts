@@ -1,6 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import {
+  CONFIG,
   cleanBody,
   commentCandidate,
   extractImage,
@@ -162,3 +163,41 @@ test('looksTextBased: subreddit, flair and title hints', () => {
   assert.equal(isEligiblePost({ ...photo, subredditName: 'memes' }, { ...opts, checkTextSubreddits: false }), true);
 });
 
+
+test('extractImage: short Reddit videos and GIFs', () => {
+  const clip = (extra: Partial<NonNullable<ReturnType<typeof post>['video']>> = {}) =>
+    post({
+      url: 'https://v.redd.it/abc',
+      video: {
+        url: 'https://v.redd.it/abc/DASH_720.mp4?source=fallback',
+        width: 720,
+        height: 1280,
+        duration: 12,
+        status: 'completed',
+        ...extra,
+      },
+    });
+  assert.deepEqual(extractImage(clip()), {
+    url: 'https://v.redd.it/abc/DASH_720.mp4?source=fallback',
+    width: 720,
+    height: 1280,
+    video: { duration: 12, gif: false },
+  });
+  assert.equal(extractImage(clip({ duration: 15 }))?.video?.duration, 15);
+  assert.equal(extractImage(clip({ duration: 16 })), null); // too long
+  assert.equal(extractImage(clip({ duration: undefined })), null); // unknown length
+  assert.equal(extractImage(clip({ status: 'processing' })), null);
+  assert.equal(extractImage(clip({ url: 'https://example.com/a.mp4' })), null); // not Reddit-hosted
+  assert.equal(extractImage(clip({ isGif: true, duration: 4 }))?.video?.gif, true);
+  // Eligible like any image post, text checks included.
+  const opts = { usedIds: new Set<string>(), minComments: 1 };
+  assert.equal(isEligiblePost(clip(), opts), true);
+  assert.equal(isEligiblePost({ ...clip(), title: 'This tweet' }, opts), false);
+  // And the switch turns them off.
+  CONFIG.allowVideos = false;
+  try {
+    assert.equal(extractImage(clip()), null);
+  } finally {
+    CONFIG.allowVideos = true;
+  }
+});

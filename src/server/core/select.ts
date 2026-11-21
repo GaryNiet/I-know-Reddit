@@ -23,6 +23,20 @@ export type RawPost = {
   quarantined: boolean;
   thumbnail?: { width: number; height: number } | undefined;
   gallery: { url: string; width: number; height: number; valid: boolean }[];
+  /** Reddit-hosted video (including "GIF" uploads, which Reddit stores as silent video). */
+  video?: RawVideo | undefined;
+};
+
+export type RawVideo = {
+  /** Direct MP4 link. Reddit keeps the sound in a separate file, so this plays silently. */
+  url: string;
+  width?: number | undefined;
+  height?: number | undefined;
+  /** Seconds. */
+  duration?: number | undefined;
+  isGif?: boolean | undefined;
+  /** "completed" once Reddit has finished processing it. */
+  status?: string | undefined;
 };
 
 export type RawComment = {
@@ -54,14 +68,32 @@ export const CONFIG = {
   maxCommentChars: 120,
   /** Image posts with a longer description need too much context to guess from. */
   maxPostBodyChars: 50,
+  /** Short Reddit-hosted videos and GIFs can be puzzles too. Set false to go back to images only. */
+  allowVideos: true,
+  /** Longest video allowed, in seconds. */
+  maxVideoSeconds: 15,
 };
 
 // ------------------------------------------------------------ posts
 
 // The web view can show Reddit-hosted images; other hosts may be blocked.
 const IMAGE_URL = /^https:\/\/(i|preview)\.redd\.it\/[^?#]+\.(jpe?g|png|gif|webp)(\?.*)?$/i;
+const VIDEO_URL = /^https:\/\/v\.redd\.it\/[^?#]+\.mp4(\?.*)?$/i;
 
+/** The picture or short video a puzzle shows, or null if the post has none we can use. */
 export function extractImage(post: RawPost) {
+  const v = post.video;
+  if (v) {
+    if (!CONFIG.allowVideos || !VIDEO_URL.test(v.url)) return null;
+    if (v.status && v.status !== 'completed') return null;
+    if (!v.duration || v.duration > CONFIG.maxVideoSeconds) return null;
+    return {
+      url: v.url,
+      width: v.width || undefined,
+      height: v.height || undefined,
+      video: { duration: Math.round(v.duration), gif: Boolean(v.isGif) },
+    };
+  }
   // Multi-picture posts are skipped: the comments may be about any of the pictures.
   if (post.gallery.length > 1) return null;
   const first = post.gallery[0];
