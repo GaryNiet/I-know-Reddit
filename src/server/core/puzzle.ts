@@ -5,9 +5,11 @@ import type { SourceConfig, StoredPuzzle } from '../../shared/api';
 import {
   CONFIG,
   extractImage,
+  commentRatio,
   isEligiblePost,
   pickComments,
   seededShuffle,
+  type Candidate,
   type RawPost,
 } from './select';
 import { asT3, fetchTopLevelComments, fetchTopPosts } from './reddit-source';
@@ -23,7 +25,10 @@ import {
   withLock,
 } from './store';
 
-const MAX_POSTS_TO_TRY = 15;
+/** Posts with usable comments to compare before picking the best one. */
+const POSTS_TO_COMPARE = 10;
+/** Give up after checking this many posts (many have too few suitable comments). */
+const MAX_POSTS_TO_TRY = 30;
 
 export const todayUtc = (): string => new Date().toISOString().slice(0, 10);
 
@@ -145,15 +150,30 @@ export async function buildPuzzle(date: string, sources: SourceConfig, opts: Bui
   const posts = opts.practice ? randomized(found.slice(0, PRACTICE_POOL)) : found;
   console.log(`${opts.practice ? 'Practice' : 'Puzzle'} ${date}: ${note}, ${found.length} eligible image posts`);
 
-  for (const post of posts.slice(0, MAX_POSTS_TO_TRY)) {
-    const comments = pickComments(await fetchTopLevelComments(post.id));
-    if (!comments) {
-      console.log(`  skip r/${post.subredditName} "${post.title.slice(0, 50)}": not enough suitable comments`);
-      continue;
-    }
-    const image = extractImage(post);
-    if (!image) continue;
-    console.log(`  using r/${post.subredditName} "${post.title.slice(0, 50)}"`);
+  // Collect up to 10 posts with usable comments (a few at a time), then pick
+  // the one whose comments got the most upvotes relative to the post.
+  type Option = { post: RawPost; image: NonNullable<ReturnType<typeof extractImage>>; comments: Candidate[]; ratio: number };
+  const options: Option[] = [];
+  const toTry = posts.slice(0, MAX_POSTS_TO_TRY);
+  for (let i = 0; i < toTry.length && options.length < POSTS_TO_COMPARE; i += 5) {
+    const batch = toTry.slice(i, i + 5);
+    const picked = await Promise.all(batch.map(async (p) => pickComments(await fetchTopLevelComments(p.id))));
+    batch.forEach((post, j) => {
+      const comments = picked[j];
+      const image = extractImage(post);
+      if (!comments || !image) {
+        console.log(`  skip r/${post.subredditName} "${post.title.slice(0, 50)}": not enough suitable comments`);
+        return;
+      }
+      if (options.length < POSTS_TO_COMPARE) options.push({ post, image, comments, ratio: commentRatio(post.score, comments) });
+    });
+  }
+  const best = options.reduce<Option | null>((a, b) => (!a || b.ratio > a.ratio ? b : a), null);
+  if (best) {
+    const { post, image, comments } = best;
+    console.log(
+      `  compared ${options.length}, using r/${post.subredditName} "${post.title.slice(0, 50)}" (ratio ${best.ratio.toFixed(2)})`
+    );
     return {
       number: opts.practice ? 0 : await nextPuzzleNumber(date),
       date,

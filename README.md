@@ -34,7 +34,7 @@ About the autocomplete: Devvit's public API has no subreddit search, so suggesti
 2. Keep single-image posts and **short videos/GIFs (15 seconds or less)** hosted on Reddit (multi-picture galleries are skipped) that aren't NSFW, spoilers, removed, or already used. Posts whose description is over 50 characters are skipped too, since the image needs too much context. Text-based images (screenshots, tweets, text memes) are skipped using three guesses: a list of screenshot-heavy subreddits (only for r/popular, not a moderator's own list), flairs like "Screenshot" or "Meme", and titles like "this tweet" or "texted me". The lists are in `src/server/core/select.ts`.
 3. For each candidate, load the top-level comments. Drop stickied, mod, bot, deleted, multi-line, link, quote and "Edit:" comments.
 4. Pick 4 comments of **up to 120 characters** each (any number of sentences). Each picked comment must have at most 90% of the score of the one above it (and at least 5 fewer points) so the order can be guessed. The minimum is 10 upvotes.
-5. If a post doesn't have enough suitable comments, move on to the next one.
+5. Collect the first **10 posts** that have enough suitable comments (checking at most 30), then pick the one whose 4 comments got the **most upvotes relative to the post's own upvotes**. A thread where the comments took off makes a better puzzle than one where everyone just upvoted the picture.
 
 The scheduler does this every day at **00:05 UTC** and posts the puzzle. Moderators can also use the subreddit menu:
 - **Hiveminded: post today's puzzle** builds and posts today's puzzle if it hasn't been posted yet.

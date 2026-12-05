@@ -2,6 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import {
   CONFIG,
+  commentRatio,
   cleanBody,
   commentCandidate,
   extractImage,
@@ -201,3 +202,10 @@ test('extractImage: short Reddit videos and GIFs', () => {
     CONFIG.allowVideos = true;
   }
 });
+
+test('commentRatio: comment upvotes relative to the post', () => {
+  assert.equal(commentRatio(1000, [{ score: 500 }, { score: 300 }, { score: 150 }, { score: 50 }]), 1);
+  assert.equal(commentRatio(10_000, [{ score: 500 }, { score: 500 }]), 0.1);
+  assert.equal(commentRatio(0, [{ score: 5 }]), 5); // no division by zero
+});
+

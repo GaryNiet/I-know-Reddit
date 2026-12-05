@@ -296,7 +296,7 @@ test('play again: a different post, nothing saved', async ({ headers }) => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(`${TODAY}T00:05:00Z`));
   vi.mocked(source.fetchTopPosts).mockImplementation(async (sub) =>
-    sub === 'popular' ? [...POPULAR, post('next', { score: 60_000 })] : []
+    sub === 'popular' ? [...POPULAR, post('next', { score: 95_000 })] : []
   );
   vi.mocked(source.fetchTopLevelComments).mockImplementation(async (id) => COMMENTS[id] ?? []);
   asModerator(false);
@@ -330,7 +330,7 @@ test('leaderboard: all-time points, with your position', async ({ headers }) => 
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(`${TODAY}T00:05:00Z`));
   vi.mocked(source.fetchTopPosts).mockImplementation(async (sub) =>
-    sub === 'popular' ? [...POPULAR, post('next', { score: 60_000 })] : []
+    sub === 'popular' ? [...POPULAR, post('next', { score: 95_000 })] : []
   );
   vi.mocked(source.fetchTopLevelComments).mockImplementation(async (id) => COMMENTS[id] ?? []);
   asModerator(false);
@@ -416,5 +416,21 @@ test('tutorial: shown once per account, never to players who already played', as
 
   // Logged out: the server can't remember, so the browser decides.
   expect((await call<InitResponse>({ ...headers, 'devvit-user': undefined }, '/api/init')).body.seenHelp).toBe(false);
+  vi.useRealTimers();
+});
+
+test('puzzle picks the post whose comments did best relative to the post', async ({ headers }) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(`${TODAY}T00:05:00Z`));
+  // Same comments (9,950 upvotes in total), so the smaller post has the better ratio.
+  const big = post('big', { score: 200_000 });
+  const small = post('small', { score: 20_000 });
+  vi.mocked(source.fetchTopPosts).mockImplementation(async (sub) => (sub === 'popular' ? [big, small] : []));
+  vi.mocked(source.fetchTopLevelComments).mockImplementation(async (id) =>
+    id === 't3_big' || id === 't3_small' ? GOOD.map((c) => ({ ...c, id: `${c.id}_${id}` })) : []
+  );
+  asModerator(false);
+  await call(headers, '/internal/scheduler/daily-puzzle', { method: 'POST' });
+  expect((await call<InitResponse>(headers, '/api/init')).body.puzzle?.post.id).toBe('t3_small');
   vi.useRealTimers();
 });

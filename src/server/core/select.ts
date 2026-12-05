@@ -239,6 +239,15 @@ function greedyPick(pool: Candidate[], n: number): Candidate[] | null {
   return null;
 }
 
+/**
+ * How much the comment section took off compared with the post itself: the
+ * picked comments' total upvotes divided by the post's upvotes. A high ratio
+ * means people came for the comments, which makes a better puzzle.
+ */
+export function commentRatio(postScore: number, comments: readonly { score: number }[]): number {
+  return comments.reduce((s, c) => s + c.score, 0) / Math.max(1, postScore);
+}
+
 /** The top comments (up to the character limit) with clearly different scores. */
 export function pickComments(
   comments: readonly RawComment[],
